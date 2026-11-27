@@ -338,6 +338,13 @@ section.major { margin-top: clamp(2.75rem, 6vw, 5rem); }
   margin: .3rem 0;
 }
 
+.cv-skills {
+  max-width: 76ch;
+  padding-inline-start: 1.25rem;
+}
+
+.cv-skills li + li { margin-top: .5rem; }
+
 .cv-nav {
   border-block: 1px solid var(--rule);
   padding-block: .8rem;
