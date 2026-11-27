@@ -1,0 +1,125 @@
+<section id="warehouse-perception-preview" aria-label="Warehouse perception section concept">
+  <style>
+    #warehouse-perception-preview {
+      color-scheme: light dark;
+      --page: light-dark(#f7f8f2, #152128);
+      --ink: light-dark(#18303a, #f0f5f0);
+      --secondary: light-dark(#4c6067, #bbcccd);
+      --rule: light-dark(#ccd8d4, #385057);
+      --accent: light-dark(#145f63, #9bddd4);
+      padding: clamp(1rem, 4vw, 2.5rem);
+      background: var(--page);
+      color: var(--ink);
+      font: 1rem/1.5 system-ui, sans-serif;
+    }
+    #warehouse-perception-preview .heading { margin: 0; font: 400 clamp(2rem, 5vw, 3.3rem)/1.05 Georgia, serif; letter-spacing: -.035em; }
+    #warehouse-perception-preview .intro { margin: .55rem 0 1rem; color: var(--secondary); }
+    #warehouse-perception-preview .controls { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: .65rem; }
+    #warehouse-perception-preview button {
+      color: var(--accent);
+      background: var(--page);
+      border: 1px solid var(--rule);
+      font: inherit;
+      padding: .3rem .65rem;
+      border-radius: .25rem;
+      min-height: 44px;
+    }
+    #warehouse-perception-preview button[aria-pressed="true"] { color: var(--page); background: var(--accent); border-color: var(--accent); }
+    #warehouse-perception-preview canvas { display: block; width: 100%; height: auto; border-radius: .35rem; }
+    #warehouse-perception-preview .caption { margin: .5rem 0 0; color: var(--secondary); font: .78rem/1.4 ui-monospace, monospace; }
+  </style>
+  <h2 class="heading">One aisle, three views</h2>
+  <p class="intro">Warehouse simulation for perception, synthetic data, and robot testing.</p>
+  <div class="controls" role="group" aria-label="Illustrated sensor views">
+    <button type="button" data-view="scene" aria-pressed="true">Scene</button>
+    <button type="button" data-view="depth" aria-pressed="false">Depth</button>
+    <button type="button" data-view="labels" aria-pressed="false">Labels</button>
+  </div>
+  <canvas width="900" height="430" role="img" aria-label="Illustrated warehouse aisle with racks, pallets and a generic mobile robot."></canvas>
+  <p class="caption" aria-live="polite">Illustrative scene · Generic warehouse and robot</p>
+  <script>
+    (() => {
+      const root = document.getElementById('warehouse-perception-preview');
+      const canvas = root.querySelector('canvas');
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      const caption = root.querySelector('.caption');
+      const buttons = [...root.querySelectorAll('button[data-view]')];
+      const copy = {
+        scene: 'Illustrative scene · Generic warehouse and robot',
+        depth: 'Illustrative depth · Light is near, dark is far',
+        labels: 'Illustrative labels · Racks are green, pallets amber, and the robot blue'
+      };
+      const colors = {
+        scene: ['#223c42','#506560','#344c50','#657a70','#d4ae60','#d2e7e2','#2a4b50'],
+        depth: ['#22313b','#617580','#354853','#87a0aa','#adbec4','#e0ebed','#a5bbc4'],
+        labels: ['#233340','#344452','#344452','#4a967d','#e2ad63','#8bbafa','#507bc2']
+      };
+      function polygon(points, color, stroke) {
+        ctx.beginPath();
+        points.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+        ctx.closePath();
+        ctx.fillStyle = color;
+        ctx.fill();
+        if (stroke) {
+          ctx.strokeStyle = stroke;
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        }
+      }
+      function draw(view) {
+        const [back, floor, wall, rack, load, robot, trim] = colors[view];
+        ctx.fillStyle = back;
+        ctx.fillRect(0, 0, 900, 430);
+        const light = ctx.createLinearGradient(0, 140, 0, 430);
+        light.addColorStop(0, wall);
+        light.addColorStop(1, floor);
+        polygon([[373,146],[527,146],[900,430],[0,430]], light);
+        polygon([[0,0],[373,98],[373,146],[0,430]], wall);
+        polygon([[900,0],[527,98],[527,146],[900,430]], wall);
+        const midX = 450;
+        for (const side of [-1, 1]) {
+          const project = (x, y) => [midX + side * x, y];
+          for (const [far, near] of [[78, 115], [116, 174], [175, 267], [267, 430]]) {
+            const y = d => 146 + d * .63;
+            const top = d => 150 - d * .27;
+            const points = [[far,top(far)],[near,top(near)],[near,y(near)],[far,y(far)]].map(([x, z]) => project(x,z));
+            const dark = ctx.createLinearGradient(midX, 0, midX + side * 450, 0);
+            dark.addColorStop(0, wall);
+            dark.addColorStop(1, rack);
+            polygon(points, view === 'labels' ? rack : dark, view === 'labels' ? wall : rack);
+            for (const level of [.42, .8]) {
+              const at = d => top(d) + level * (y(d) - top(d));
+              const rise = Math.max(5, near / 13);
+              const left = far + (near - far) * .10;
+              const right = far + (near - far) * .72;
+              polygon([[left,at(left)],[right,at(right)],[right,at(right)-rise],[left,at(left)-rise]].map(([x,z]) => project(x,z)), view === 'depth' ? dark : load);
+            }
+          }
+        }
+        for (const offset of [-225,-110,110,225]) {
+          ctx.beginPath();
+          ctx.moveTo(450 + offset * .14, 153);
+          ctx.lineTo(450 + offset, 430);
+          ctx.lineWidth = 1.5;
+          ctx.strokeStyle = rack;
+          ctx.stroke();
+        }
+        polygon([[379,348],[502,363],[569,327],[445,312]], wall);
+        polygon([[392,294],[488,313],[544,281],[447,263]], robot);
+        polygon([[392,294],[488,313],[488,345],[392,325]], trim);
+        polygon([[488,313],[544,281],[544,314],[488,345]], robot);
+        polygon([[409,291],[433,296],[433,317],[409,312]], wall);
+        polygon([[512,296],[531,285],[531,302],[512,313]], trim);
+      }
+      function select(view) {
+        buttons.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.view === view)));
+        draw(view);
+        caption.textContent = copy[view];
+        canvas.setAttribute('aria-label', copy[view]);
+      }
+      buttons.forEach(button => button.addEventListener('click', () => select(button.dataset.view)));
+      select('scene');
+    })();
+  </script>
+</section>
